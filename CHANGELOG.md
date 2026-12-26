@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Reforged Edition (`v1.81.0`)**: Extracted cleanly from the last stable release (`87752168`, avoiding the uncompilable upstream WIP refactor on `master`) into a standalone NiteForge repository with modern SDK-style `net462` build, `build.ps1` local sync & `.pext` packager, GitHub Actions CI, and NiteForge Reforged branding.
+- **Reforged Edition (`v2.0.0`)**: Extracted cleanly from the last stable release (`87752168`, avoiding the uncompilable upstream WIP refactor on `master`) into a standalone NiteForge repository with modern SDK-style `net462` build, `build.ps1` local sync & `.pext` packager, GitHub Actions CI, and NiteForge Reforged branding. Bumped version to `2.0.0` so Playnite's addon updater never overwrites Reforged with upstream `1.87`.
 - Preserved full MIT license attribution to original author `darklinkpower` and original Playnite Extension ID (`ExtraMetadataLoader_705fdbca-e1fc-4004-b839-1d040b8b4429`) for seamless drop-in compatibility with all Playnite themes (including Penumbra Dawn/Night/Blur).
 
 ### Fixed
