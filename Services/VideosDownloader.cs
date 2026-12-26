@@ -24,8 +24,8 @@ namespace ExtraMetadataLoader.Services
         private static readonly ILogger logger = LogManager.GetLogger();
         private readonly ExtraMetadataLoaderSettings settings;
         private readonly ExtraMetadataHelper extraMetadataHelper;
-        private const string steamMicrotrailerUrlTemplate = @"https://steamcdn-a.akamaihd.net/steam/apps/{0}/microtrailer.mp4";
-        private readonly string tempDownloadPath = Path.Combine(Path.GetTempPath(), "VideoTemp.mp4");
+        private const string steamMicrotrailerUrlTemplate = @"https://video.akamai.steamstatic.com/store_trailers/{0}/microtrailer.mp4";
+        private readonly string tempDownloadPath = Path.Combine(Path.GetTempPath(), "EML_VideoTemp.mp4");
 
         public VideosDownloader(IPlayniteAPI playniteApi, ExtraMetadataLoaderSettings settings, ExtraMetadataHelper extraMetadataHelper)
         {
@@ -82,19 +82,21 @@ namespace ExtraMetadataLoader.Services
 
             if (downloadVideo)
             {
-                var videoUrl = steamAppDetails.data.Movies[0].Mp4.Q480;
-                if (settings.VideoSteamDownloadHdQuality)
+                var mp4 = steamAppDetails.data.Movies[0]?.Mp4;
+                var videoUrl = settings.VideoSteamDownloadHdQuality ? (mp4?.Max ?? mp4?.Q480) : (mp4?.Q480 ?? mp4?.Max);
+                if (videoUrl != null)
                 {
-                    videoUrl = steamAppDetails.data.Movies[0].Mp4.Max;
+                    var downloadFileResult = HttpRequestFactory.GetHttpFileRequest()
+                        .WithUrl(videoUrl.ToString()).WithDownloadTo(tempDownloadPath)
+                        .DownloadFile(cancelToken);
+                    if (downloadFileResult.IsSuccess)
+                    {
+                        ProcessVideo(tempDownloadPath, videoPath, false, true);
+                    }
                 }
-
-                var downloadFileResult = HttpRequestFactory.GetHttpFileRequest()
-                    .WithUrl(videoUrl.ToString()).WithDownloadTo(tempDownloadPath)
-                    .DownloadFile(cancelToken);
-                if (downloadFileResult.IsSuccess)
+                else
                 {
-                    GetVideoInformation(tempDownloadPath);
-                    ProcessVideo(tempDownloadPath, videoPath, false, true);
+                    logger.Warn($"Steam movie for {game.Name} has no direct MP4 stream (HLS/DASH only).");
                 }
             }
             if (downloadVideoMicro)
@@ -239,7 +241,11 @@ namespace ExtraMetadataLoader.Services
             
             // It's needed to use invariant culture when parsing because ffprobe output durantion
             // uses a dot as decimal separator and some regions use other symbols for this.
-            var videoDuration = double.Parse(videoInfo.Streams[0].Duration, CultureInfo.InvariantCulture);
+            if (!double.TryParse(videoInfo.Streams[0].Duration, NumberStyles.Float, CultureInfo.InvariantCulture, out var videoDuration) || videoDuration <= 0)
+            {
+                logger.Warn($"Could not parse video duration '{videoInfo.Streams[0].Duration}' for {videoPath}");
+                return false;
+            }
             var success = true;
             if (videoDuration < 14)
             {
@@ -348,12 +354,14 @@ namespace ExtraMetadataLoader.Services
                 return false;
             }
 
-            var args = string.Format("-v --force-overwrites -o \"{0}\" -f \"mp4\" \"{1}\"", tempDownloadPath, $"https://www.youtube.com/watch?v={videoId}");
-            if (!youtubeCookiesPath.IsNullOrEmpty() && FileSystem.FileExists(youtubeCookiesPath))
-            {
-                args = string.Format("-v --force-overwrites -o \"{0}\" --cookies \"{1}\" -f \"mp4\" \"{2}\"", tempDownloadPath, youtubeCookiesPath, $"https://www.youtube.com/watch?v={videoId}");
-            }
-            var result = ProcessStarter.StartProcessWait(youtubeDlPath, args, Path.GetDirectoryName(ffmpegPath), true, out var stdOut, out var stdErr);
+            var ffmpegDir = Path.GetDirectoryName(ffmpegPath);
+            var formatSelector = "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[ext=mp4]/best";
+            var cookieArg = (!youtubeCookiesPath.IsNullOrEmpty() && FileSystem.FileExists(youtubeCookiesPath))
+                ? $" --cookies \"{youtubeCookiesPath}\""
+                : string.Empty;
+            var ffmpegArg = !ffmpegDir.IsNullOrEmpty() ? $" --ffmpeg-location \"{ffmpegDir}\"" : string.Empty;
+            var args = $"--force-overwrites --merge-output-format mp4{ffmpegArg}{cookieArg} -o \"{tempDownloadPath}\" -f \"{formatSelector}\" \"https://www.youtube.com/watch?v={videoId}\"";
+            var result = ProcessStarter.StartProcessWait(youtubeDlPath, args, ffmpegDir, true, out var stdOut, out var stdErr);
             if (result != 0)
             {
                 logger.Error($"Failed to download video in youtube-dlp: {videoId}, {result}, {stdErr}");
@@ -366,7 +374,7 @@ namespace ExtraMetadataLoader.Services
             }
             else
             {
-                return ProcessVideo(tempDownloadPath, videoPath, false, false);
+                return ProcessVideo(tempDownloadPath, videoPath, false, true);
             }
         }
 

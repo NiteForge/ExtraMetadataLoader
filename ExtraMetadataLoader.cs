@@ -1,4 +1,4 @@
-﻿using ExtraMetadataLoader.Helpers;
+using ExtraMetadataLoader.Helpers;
 using ExtraMetadataLoader.Interfaces;
 using ExtraMetadataLoader.LogoProviders;
 using ExtraMetadataLoader.Models;
