@@ -1,0 +1,14 @@
+Id: ExtraMetadataLoader_705fdbca-e1fc-4004-b839-1d040b8b4429
+Name: ExtraMetadata Loader Reforged
+Author: gOOvER (orig. darklinkpower)
+Version: 1.81.0
+Module: ExtraMetadataLoader.dll
+Type: GenericPlugin
+Icon: icon.png
+Links:
+    - Name: GitHub
+      Url: https://github.com/NiteForge/ExtraMetadataLoader
+    - Name: Issues
+      Url: https://github.com/NiteForge/ExtraMetadataLoader/issues
+    - Name: Support
+      Url: https://donate.goover.dev
